@@ -1,6 +1,6 @@
-# Aylix App (Expo)
+# AYLIX App (Expo)
 
-Frontend for Aylix MVP.
+Frontend for AYLIX MVP.
 
 Built with Expo (React Native + Web).
 

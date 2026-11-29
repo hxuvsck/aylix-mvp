@@ -26,7 +26,7 @@ export default function Index() {
       }}
     >
       <Text style={{ fontSize: 20, marginBottom: 12 }}>
-        Aylix MVP
+        AYLIX MVP
       </Text>
       <Text>{status}</Text>
     </View>

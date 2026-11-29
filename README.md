@@ -1,6 +1,6 @@
-# Aylix MVP
+# AYLIX MVP
 
-Aylix is a human navigation layer for travel.
+AYLIX is a human navigation layer for travel, opening worldwide in 2027.
 
 It connects a traveler to a relevant local through a live audio call.
 
