@@ -19,7 +19,7 @@ export type Request = {
   language: "mn" | "ko" | "en";
   city: string;
   district: string | null;
-  price_mnt: number;
+  price_usd_cents: number;
   searching_since: string | null;
   matched_at: string | null;
   closed_at: string | null;
@@ -35,7 +35,7 @@ export type Offer = { request_id: string; offered_at: string; request: Request }
 
 export type OperatorState = { status: string; online: boolean; languages: string[] } | null;
 
-export type PayoutItem = { request_id: string; amount_mnt: number; release_at: string; status: "on_hold" | "ready" | "paid" };
+export type PayoutItem = { request_id: string; amount_usd_cents: number; release_at: string; status: "on_hold" | "ready" | "paid" };
 
 export type Application = { id: string; created_at: string; full_name: string; contact: string; city: string; area: string; review_status: string };
 
@@ -53,7 +53,7 @@ export interface Api {
   updateProfile(p: Partial<Pick<Me, "full_name" | "ui_lang">>): Promise<void>;
 
   createRequest(r: NewRequest): Promise<Request>;
-  submitPayment(id: string, provider: "qpay" | "bank", ref: string): Promise<void>;
+  submitPayment(id: string, provider: "stripe" | "crypto", ref: string): Promise<void>;
   getRequest(id: string): Promise<Request>;
   myRequests(): Promise<Request[]>;
   messages(id: string): Promise<Message[]>;

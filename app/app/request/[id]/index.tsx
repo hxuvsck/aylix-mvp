@@ -5,7 +5,7 @@ import Chat from "@/components/Chat";
 import { Badge, Button, Card, Center, Field, IconTile, Row, Screen, Segmented, T } from "@/components/ui";
 import { useNow, useRequest } from "@/hooks/useRequest";
 import { api, useApp } from "@/lib/app";
-import { mnt, SEARCH_MIN } from "@/lib/rules";
+import { usd, SEARCH_MIN } from "@/lib/rules";
 import { tone } from "@/lib/status";
 import type { Request } from "@/lib/types";
 import { c, s } from "@/lib/theme";
@@ -44,7 +44,7 @@ export default function RequestScreen() {
 // TR-07 Review & pay
 function Pay({ req }: { req: Request }) {
   const { t } = useApp();
-  const [method, setMethod] = useState<"qpay" | "card">("qpay");
+  const [method, setMethod] = useState<"stripe" | "crypto">("stripe");
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -52,7 +52,7 @@ function Pay({ req }: { req: Request }) {
   const submit = async () => {
     setBusy(true);
     try {
-      await api.submitPayment(req.id, "qpay", ref.trim());
+      await api.submitPayment(req.id, method, ref.trim());
       setSent(true);
     } finally {
       setBusy(false);
@@ -72,25 +72,24 @@ function Pay({ req }: { req: Request }) {
   }
 
   return (
-    <Screen footer={<Button title={t("pay.submit")} disabled={method !== "qpay" || ref.trim().length < 2} loading={busy} onPress={submit} />}>
+    <Screen footer={<Button title={t("pay.submit")} disabled={ref.trim().length < 2} loading={busy} onPress={submit} />}>
       <Card>
         <T k="label" color={c.text2}>{t(`home.${req.help_type}`)}</T>
         <T numberOfLines={3}>{req.description}</T>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", borderTopWidth: 1, borderColor: c.hairline, paddingTop: s(3) }}>
           <T k="title">{t("pay.total")}</T>
-          <T k="h1">{mnt(req.price_mnt)}</T>
+          <T k="h1">{usd(req.price_usd_cents)}</T>
         </View>
         <T k="bodySm" color={c.text2}>{t("pay.includes")}</T>
       </Card>
       <View style={{ gap: s(2) }}>
         <T k="bodySm" style={{ fontWeight: "500" }}>{t("pay.method")}</T>
-        <Segmented value={method} onChange={setMethod} options={[{ value: "qpay", label: t("pay.qpay") }, { value: "card", label: `${t("pay.card")}` }]} />
+        <Segmented value={method} onChange={setMethod} options={[{ value: "stripe", label: t("pay.card") }, { value: "crypto", label: t("pay.crypto") }]} />
       </View>
-      {method === "card" ? (
-        <Card><Badge label={t("pay.soon")} tone="neutral" /></Card>
-      ) : (
+      {(
         <Card>
-          <T>{t("pay.instructions", { amount: mnt(req.price_mnt), code: req.code })}</T>
+          {method === "crypto" && <Badge label={t("pay.cryptoNote")} tone="neutral" />}
+          <T>{t("pay.instructions", { amount: usd(req.price_usd_cents), code: req.code })}</T>
           <T k="bodySm" color={c.text2}>{t("pay.account")}</T>
           <Field label={t("pay.ref")} value={ref} onChangeText={setRef} />
           <T k="bodySm" color={c.text2}>{t("pay.wait")}</T>
@@ -131,7 +130,7 @@ function Refunded({ req }: { req: Request }) {
       <Center>
         <IconTile name="rotate-ccw" tint={c.greenTint} color={c.green} size={64} />
         <T k="h1">{t("refunded.title")}</T>
-        <T color={c.text2} style={{ textAlign: "center" }}>{t("refunded.body", { reason: req.decision_note ?? "", amount: mnt(req.price_mnt) })}</T>
+        <T color={c.text2} style={{ textAlign: "center" }}>{t("refunded.body", { reason: req.decision_note ?? "", amount: usd(req.price_usd_cents) })}</T>
       </Center>
     </Screen>
   );
@@ -167,7 +166,7 @@ function OperatorBar({ req }: { req: Request }) {
   return (
     <View style={{ padding: s(3), gap: 2, backgroundColor: c.blueTint }}>
       <T k="bodySm" style={{ fontWeight: "600" }}>{req.code} · {t(`home.${req.help_type}`)}{req.district ? ` · ${req.district}` : ""}</T>
-      <T k="bodySm" color={c.text2}>{t("op.youEarn", { amount: mnt(req.price_mnt * 0.8) })}</T>
+      <T k="bodySm" color={c.text2}>{t("op.youEarn", { amount: usd(req.price_usd_cents * 0.8) })}</T>
     </View>
   );
 }
@@ -175,7 +174,7 @@ function OperatorBar({ req }: { req: Request }) {
 // TR-12 Session receipt
 function Receipt({ req, partner, isOperator }: { req: Request; partner: string; isOperator: boolean }) {
   const { t } = useApp();
-  const refund = req.refund_pct != null ? (req.price_mnt * req.refund_pct) / 100 : 0;
+  const refund = req.refund_pct != null ? (req.price_usd_cents * req.refund_pct) / 100 : 0;
   return (
     <Screen
       footer={
@@ -196,8 +195,8 @@ function Receipt({ req, partner, isOperator }: { req: Request; partner: string; 
         <Row label={t("receipt.code")} value={req.code} />
         <Row label={t("receipt.type")} value={t(`home.${req.help_type}`)} />
         {!isOperator && <Row label={t("receipt.operator")} value={partner || "—"} />}
-        <Row label={t("receipt.paid")} value={mnt(req.price_mnt)} />
-        {refund > 0 && <Row label={t("receipt.refund")} value={`− ${mnt(refund)} (${req.refund_pct}%)`} />}
+        <Row label={t("receipt.paid")} value={usd(req.price_usd_cents)} />
+        {refund > 0 && <Row label={t("receipt.refund")} value={`− ${usd(refund)} (${req.refund_pct}%)`} />}
       </Card>
       {!isOperator && <T k="bodySm" color={c.text2}>{t("receipt.review")}</T>}
     </Screen>

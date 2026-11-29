@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { Badge, Card, Center, Screen, T } from "@/components/ui";
 import { api, useApp } from "@/lib/app";
-import { mnt } from "@/lib/rules";
+import { usd } from "@/lib/rules";
 import type { Request } from "@/lib/types";
 import { tone } from "@/lib/status";
 import { c } from "@/lib/theme";
@@ -19,12 +19,12 @@ export default function Requests() {
     <Screen>
       {list?.length === 0 && <Center><T color={c.text2}>{t("history.empty")}</T></Center>}
       {list?.map((r) => {
-        const cost = r.refund_pct != null ? r.price_mnt * (100 - r.refund_pct) / 100 : r.price_mnt;
+        const cost = r.refund_pct != null ? r.price_usd_cents * (100 - r.refund_pct) / 100 : r.price_usd_cents;
         return (
           <Card key={r.id} onPress={() => router.push(`/request/${r.id}`)}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <T style={{ fontWeight: "600" }}>{r.code} · {t(`home.${r.help_type}`)}</T>
-              <T style={{ fontWeight: "600" }}>{mnt(cost)}</T>
+              <T style={{ fontWeight: "600" }}>{usd(cost)}</T>
             </View>
             <T k="bodySm" color={c.text2} numberOfLines={2}>{r.description}</T>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>

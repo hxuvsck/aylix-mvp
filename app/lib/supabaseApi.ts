@@ -135,7 +135,7 @@ export function makeSupabaseApi(url: string, key: string): Api {
       return data ?? null;
     },
     async payouts() {
-      return ok<PayoutItem[]>(await sb.from("payout_items").select("request_id, amount_mnt, release_at, status").order("release_at", { ascending: false }));
+      return ok<PayoutItem[]>(await sb.from("payout_items").select("request_id, amount_usd_cents, release_at, status").order("release_at", { ascending: false }));
     },
 
     async adminRequests(status) {

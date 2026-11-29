@@ -27,12 +27,12 @@ export default function SafetyScreen() {
 
 export function EmergencyNumbers() {
   const { t } = useApp();
-  const label = { police: t("emerg.police"), ambulance: t("emerg.ambulance"), travel: t("emerg.travel") };
+  const label = { intl: t("emerg.intl"), usca: t("emerg.usca") };
   return (
     <View style={{ gap: s(2) }}>
       {EMERGENCY_NUMBERS.map((e) => (
         <Card key={e.n} onPress={() => Linking.openURL(`tel:${e.n}`)} style={{ flexDirection: "row", alignItems: "center" }}>
-          <IconTile name="phone" tint={e.n === "1330" ? c.blueTint : c.redTint} color={e.n === "1330" ? c.blue : c.redText} />
+          <IconTile name="phone" tint={c.redTint} color={c.redText} />
           <View style={{ flex: 1 }}>
             <T k="h2">{e.n}</T>
             <T k="bodySm" color={c.text2}>{label[e.k]}</T>
@@ -40,6 +40,7 @@ export function EmergencyNumbers() {
           <T color={c.blue} style={{ fontWeight: "600" }}>{t("safety.call")}</T>
         </Card>
       ))}
+      <T k="bodySm" color={c.text2}>{t("emerg.local")}</T>
     </View>
   );
 }

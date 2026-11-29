@@ -1,10 +1,12 @@
-# Aylix app
+# AYLIX app
 
-Traveler, operator and admin app for the Aylix pilot (Seoul first, Ulaanbaatar summer 2027).
+Traveler, operator and admin app for AYLIX (worldwide launch).
 One Expo codebase runs on iOS, Android and the web. Backend is Supabase.
 
-Locked pilot model: ₮25,000 per Request · 80% operator / 20% Aylix · operator accepts within 5 min or it moves on ·
-no accept in 10 min → 100% refund · 1 free rematch · 09:00–23:00 Korea time · 48 h review window and payout hold.
+Locked launch model: $7 per Request · 80% guide ($5.60) / 20% AYLIX ($1.40) · guide accepts within 5 min or it moves on ·
+no accept in 10 min → 100% refund · 1 free rematch · each guide sets their own hours and time zone (a Request is only
+created when a guide is online for that city and language, so nothing is charged otherwise) · 48 h review window and payout hold.
+In person only with verified guides who switch it on. Money is stored in US cents (`*_usd_cents`).
 
 ## Layout
 
@@ -40,7 +42,7 @@ Still to do in the Supabase dashboard:
 ## How a Request moves
 
 ```
-awaiting_payment ──admin confirms qPay──▶ searching ──operator accepts──▶ matched ──traveler: Solved──▶ closed_solved
+awaiting_payment ──payment confirmed──▶ searching ──operator accepts──▶ matched ──traveler: Solved──▶ closed_solved
                                            │  5 min no answer → next operator          │ rematch (once) → searching
                                            └─ 10 min, nobody → refunded (100%)         └─ Not solved → under_review ──admin 100/50/0──▶ closed
 ```
@@ -50,7 +52,8 @@ All transitions are SQL functions (`create_request`, `submit_payment`, `admin_co
 
 ## Not built yet
 
-- Card payments (Stripe) — waits for the Stripe entity (roadmap 1b). qPay/bank is confirmed by hand by an admin.
+- Stripe Checkout / webhook — until it is wired, the traveler enters the receipt and an admin confirms it by hand.
+  USDC (crypto) is offered only where card payment doesn't work.
 - Operator approval steps inside the app (ID + selfie upload, OP-02). Applications come from aylix.io/operators/apply.
 - Operator "close with outcome" (OP-06); the traveler closes the Request for now.
 - Push notifications for new offers (operators keep the app open while online).
