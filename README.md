@@ -58,3 +58,13 @@ All transitions are SQL functions (`create_request`, `submit_payment`, `admin_co
 - Operator "close with outcome" (OP-06); the traveler closes the Request for now.
 - Push notifications for new offers (operators keep the app open while online).
 - Payout batches (AD-04) — payouts are listed per item; batches are paid by hand twice a week.
+
+## Phone features
+
+- **Push notifications** (Expo): guides get new offers; travelers get "Your local is here", refunds and new
+  messages. The app asks for permission after sign-in, not at first launch. Tokens live in `push_tokens`, and
+  database triggers send through the Expo push API with `pg_net`. Needs an EAS project id: run `eas init` once.
+- **Photos in chat**: camera or photo library, up to 5 MB, stored in the private `chat-photos` bucket. Only the
+  two people in the Request (and admins) can open them, through links that expire after 1 hour.
+- **Location**: only the traveler can share it, only by tapping Share location and confirming. Never in the background.
+- Microphone and background location are blocked in the app config until voice calls are built.

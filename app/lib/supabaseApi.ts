@@ -1,8 +1,11 @@
 import "react-native-url-polyfill/auto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
+import { decode } from "base64-arraybuffer";
 import { Platform } from "react-native";
 import type { Api, Application, Message, PayoutItem, Request } from "./types";
+
+const ext: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
 
 export function makeSupabaseApi(url: string, key: string): Api {
   const sb = createClient(url, key, {
@@ -77,6 +80,26 @@ export function makeSupabaseApi(url: string, key: string): Api {
     },
     async sendMessage(id, body) {
       ok(await sb.from("messages").insert({ request_id: id, sender_id: await uid(), body }));
+    },
+    async sendPhoto(id, photo) {
+      const path = `${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext[photo.mime] ?? "jpg"}`;
+      const up = await sb.storage.from("chat-photos").upload(path, decode(photo.base64), { contentType: photo.mime });
+      if (up.error) throw up.error;
+      ok(await sb.from("messages").insert({ request_id: id, sender_id: await uid(), body: "", kind: "image", image_path: path }));
+    },
+    async photoUrl(path) {
+      const { data, error } = await sb.storage.from("chat-photos").createSignedUrl(path, 3600);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+    async sendLocation(id, lat, lng) {
+      ok(await sb.from("messages").insert({ request_id: id, sender_id: await uid(), body: "", kind: "location", lat, lng }));
+    },
+    async savePushToken(token, platform) {
+      ok(await sb.rpc("save_push_token", { p_token: token, p_platform: platform }));
+    },
+    async removePushToken(token) {
+      ok(await sb.rpc("remove_push_token", { p_token: token }));
     },
     async rematch(id) {
       ok(await sb.rpc("request_rematch", { rid: id }));

@@ -33,9 +33,9 @@ export function makeDemoApi(): Api {
   const emit = () => listeners.forEach((l) => l());
   const later = (ms: number, fn: () => void) => setTimeout(() => { fn(); emit(); }, ms);
   const code = () => "AX-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-  const push = (rid: string, sender: string | null, body: string) => {
+  const push = (rid: string, sender: string | null, body: string, extra: Partial<Message> = {}) => {
     const list = msgs.get(rid) ?? [];
-    list.push({ id: msgId++, request_id: rid, sender_id: sender, body, created_at: new Date().toISOString() });
+    list.push({ id: msgId++, request_id: rid, sender_id: sender, body, created_at: new Date().toISOString(), ...extra });
     msgs.set(rid, list);
   };
   const patch = (id: string, p: Partial<Request>) => requests.set(id, { ...requests.get(id)!, ...p });
@@ -83,6 +83,18 @@ export function makeDemoApi(): Api {
     async myRequests() { return [...requests.values()].filter((r) => r.traveler_id === ME).reverse(); },
     async messages(id) { return [...(msgs.get(id) ?? [])]; },
     watchRequest(_id, cb) { listeners.add(cb); return () => listeners.delete(cb); },
+    async sendPhoto(id, photo) {
+      const r = requests.get(id)!;
+      push(id, role === "operator" ? r.operator_id! : ME, "", { kind: "image", image_path: `data:${photo.mime};base64,${photo.base64}` });
+      emit();
+    },
+    async photoUrl(path) { return path; },
+    async sendLocation(id, lat, lng) {
+      push(id, ME, "", { kind: "location", lat, lng });
+      emit();
+    },
+    async savePushToken() {},
+    async removePushToken() {},
     async sendMessage(id, body) {
       const r = requests.get(id)!;
       const mine = role === "operator" ? r.operator_id! : ME;

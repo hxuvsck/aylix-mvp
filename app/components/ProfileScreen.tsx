@@ -6,6 +6,7 @@ import { api, useApp } from "@/lib/app";
 import { langNames, type Lang } from "@/lib/strings";
 import type { Role } from "@/lib/types";
 import { s } from "@/lib/theme";
+import { unregisterPush } from "@/lib/push";
 
 // SH-02 Profile + settings
 export default function ProfileScreen() {
@@ -39,7 +40,7 @@ export default function ProfileScreen() {
           />
         </View>
       )}
-      <Button kind="ghost" icon="log-out" title={t("profile.signOut")} onPress={async () => { await api.signOut(); await refreshMe(); router.replace("/welcome"); }} />
+      <Button kind="ghost" icon="log-out" title={t("profile.signOut")} onPress={async () => { await unregisterPush(); await api.signOut(); await refreshMe(); router.replace("/welcome"); }} />
     </Screen>
   );
 }

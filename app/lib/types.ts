@@ -29,7 +29,12 @@ export type Request = {
   not_solved_reason?: string | null;
 };
 
-export type Message = { id: number; request_id: string; sender_id: string | null; body: string; created_at: string };
+export type Message = {
+  id: number; request_id: string; sender_id: string | null; body: string; created_at: string;
+  kind?: "text" | "image" | "location"; image_path?: string | null; lat?: number | null; lng?: number | null;
+};
+
+export type Photo = { base64: string; mime: string };
 
 export type Offer = { request_id: string; offered_at: string; request: Request };
 
@@ -59,6 +64,11 @@ export interface Api {
   messages(id: string): Promise<Message[]>;
   watchRequest(id: string, cb: () => void): Unsub;
   sendMessage(id: string, body: string): Promise<void>;
+  sendPhoto(id: string, photo: Photo): Promise<void>;
+  photoUrl(path: string): Promise<string>;
+  sendLocation(id: string, lat: number, lng: number): Promise<void>;
+  savePushToken(token: string, platform: string): Promise<void>;
+  removePushToken(token: string): Promise<void>;
   rematch(id: string): Promise<void>;
   close(id: string, outcome: "solved" | "not_solved", reason?: string): Promise<void>;
   rate(id: string, stars: number, tags: string[], review: string): Promise<void>;

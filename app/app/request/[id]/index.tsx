@@ -33,6 +33,8 @@ export default function RequestScreen() {
           meId={me.id}
           open
           onSent={reload}
+          partner={partner}
+          canShareLocation={!isOperator}
           header={isOperator ? <OperatorBar req={req} /> : <TravelerBar req={req} reload={reload} />}
         />
       </>
