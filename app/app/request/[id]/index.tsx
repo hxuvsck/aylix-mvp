@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Platform, View } from "react-native";
 import Chat from "@/components/Chat";
 import { Badge, Button, Card, Center, Field, IconTile, Row, Screen, Segmented, T } from "@/components/ui";
@@ -9,6 +9,7 @@ import { usd, SEARCH_MIN } from "@/lib/rules";
 import { tone } from "@/lib/status";
 import type { Request } from "@/lib/types";
 import { c, s } from "@/lib/theme";
+import SosButton from "@/components/SosButton";
 
 // One route per Request; what it shows follows the Request's status.
 export default function RequestScreen() {
@@ -50,6 +51,17 @@ function Pay({ req }: { req: Request }) {
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [free, setFree] = useState(0);
+  useEffect(() => { api.referrals().then((r) => setFree(r?.free_requests ?? 0)).catch(() => {}); }, []);
+
+  const useFree = async () => {
+    setBusy(true);
+    try {
+      await api.useFreeRequest(req.id);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -84,6 +96,12 @@ function Pay({ req }: { req: Request }) {
         </View>
         <T k="bodySm" color={c.text2}>{t("pay.includes")}</T>
       </Card>
+      {free > 0 && (
+        <Card style={{ borderColor: c.green }}>
+          <T k="title">{t("ref.freeAvail", { n: free })}</T>
+          <Button kind="green" icon="gift" title={t("ref.useFree")} loading={busy} onPress={useFree} />
+        </Card>
+      )}
       <View style={{ gap: s(2) }}>
         <T k="bodySm" style={{ fontWeight: "500" }}>{t("pay.method")}</T>
         <Segmented value={method} onChange={setMethod} options={[{ value: "stripe", label: t("pay.card") }, { value: "crypto", label: t("pay.crypto") }]} />
@@ -159,6 +177,7 @@ function TravelerBar({ req, reload }: { req: Request; reload: () => void }) {
         onPress={() => confirm(t("chat.rematchConfirm"), async () => { await api.rematch(req.id); reload(); })}
       />
       <Button kind="green" icon="check" title={t("chat.done")} style={{ flex: 1, height: 44 }} onPress={() => router.push(`/request/${req.id}/close`)} />
+      <SosButton compact requestId={req.id} />
     </View>
   );
 }
@@ -166,9 +185,12 @@ function TravelerBar({ req, reload }: { req: Request; reload: () => void }) {
 function OperatorBar({ req }: { req: Request }) {
   const { t } = useApp();
   return (
-    <View style={{ padding: s(3), gap: 2, backgroundColor: c.blueTint }}>
-      <T k="bodySm" style={{ fontWeight: "600" }}>{req.code} · {t(`home.${req.help_type}`)}{req.district ? ` · ${req.district}` : ""}</T>
-      <T k="bodySm" color={c.text2}>{t("op.youEarn", { amount: usd(req.price_usd_cents * 0.8) })}</T>
+    <View style={{ padding: s(3), backgroundColor: c.blueTint, flexDirection: "row", alignItems: "center", gap: s(2) }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T k="bodySm" style={{ fontWeight: "600" }}>{req.code} · {t(`home.${req.help_type}`)}{req.district ? ` · ${req.district}` : ""}</T>
+        <T k="bodySm" color={c.text2}>{t("op.youEarn", { amount: usd(req.price_usd_cents * 0.8) })}</T>
+      </View>
+      <SosButton compact requestId={req.id} />
     </View>
   );
 }

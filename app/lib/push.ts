@@ -40,8 +40,9 @@ export async function unregisterPush() {
 export function listenForTaps() {
   if (Platform.OS === "web") return () => {};
   const open = (r: Notifications.NotificationResponse | null) => {
-    const id = r?.notification.request.content.data?.requestId;
-    if (typeof id === "string") router.push(`/request/${id}`);
+    const d = r?.notification.request.content.data;
+    if (typeof d?.sosId === "string") router.push(`/sos/${d.sosId}`);
+    else if (typeof d?.requestId === "string") router.push(`/request/${d.requestId}`);
   };
   Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
   const sub = Notifications.addNotificationResponseReceivedListener(open);

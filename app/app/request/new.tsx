@@ -4,6 +4,7 @@ import { Modal, View } from "react-native";
 import { EmergencyNumbers } from "@/components/SafetyScreen";
 import { Button, Card, Field, IconTile, Screen, Segmented, T } from "@/components/ui";
 import { api, useApp } from "@/lib/app";
+import { getFix } from "@/lib/location";
 import { looksLikeEmergency } from "@/lib/rules";
 import type { HelpType } from "@/lib/types";
 import { c, r, s } from "@/lib/theme";
@@ -27,7 +28,11 @@ export default function NewRequest() {
     if (!overrode && looksLikeEmergency(desc)) { setSheet(true); return; }
     setBusy(true); setErr("");
     try {
+      // Safety (H11): AYLIX needs to know where you are when a Request starts. Only AYLIX sees it.
+      const fix = await getFix();
+      if (!fix) { setErr(t("loc.needed")); return; }
       const req = await api.createRequest({ help_type: helpType, description: desc.trim(), language, city: city.trim(), district: district.trim() || null });
+      api.recordLocation("request_start", req.id, fix).catch(() => {});
       router.replace(`/request/${req.id}`);
     } catch (e) {
       if (String((e as { message?: string })?.message ?? e).includes("no_one_online")) setNobody(true);

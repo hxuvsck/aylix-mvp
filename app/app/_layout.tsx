@@ -38,6 +38,9 @@ function Nav() {
       <Stack.Screen name="request/[id]/close" options={{ title: t("close.title"), presentation: "modal" }} />
       <Stack.Screen name="request/[id]/rate" options={{ title: "", presentation: "modal" }} />
       <Stack.Screen name="admin" options={{ title: t("admin.title") }} />
+      <Stack.Screen name="sos/[id]" options={{ title: "SOS" }} />
+      <Stack.Screen name="contacts" options={{ title: t("contacts.title") }} />
+      <Stack.Screen name="r/[code]" options={{ headerShown: false }} />
     </Stack>
   );
 }

@@ -46,6 +46,12 @@ export type Application = { id: string; created_at: string; full_name: string; c
 
 export type NewRequest = { help_type: HelpType; description: string; language: "mn" | "ko" | "en"; city: string; district: string | null };
 
+export type Fix = { lat: number; lng: number; accuracy: number | null; city: string | null };
+export type Contact = { id: number; name: string; phone: string; status: "invited" | "accepted" | "declined" };
+export type Invite = { id: number; owner_name: string; status: "invited" | "accepted" | "declined" };
+export type SosView = { name: string; lat: number | null; lng: number | null; accuracy_m: number | null; created_at: string; status: "open" | "resolved" };
+export type Referrals = { code: string; joined: number; qualified: number; goal: number; free_requests: number };
+
 export type Unsub = () => void;
 
 export interface Api {
@@ -69,6 +75,20 @@ export interface Api {
   sendLocation(id: string, lat: number, lng: number): Promise<void>;
   savePushToken(token: string, platform: string): Promise<void>;
   removePushToken(token: string): Promise<void>;
+
+  recordLocation(kind: "request_start" | "online" | "in_person", requestId: string | null, fix: Fix): Promise<void>;
+  triggerSos(fix: Fix | null, requestId: string | null): Promise<string>;
+  sosView(id: string): Promise<SosView | null>;
+  resolveSos(id: string): Promise<void>;
+  contacts(): Promise<Contact[]>;
+  addContact(name: string, phone: string): Promise<void>;
+  removeContact(id: number): Promise<void>;
+  invites(): Promise<Invite[]>;
+  respondInvite(id: number, accept: boolean): Promise<void>;
+  linkInvites(): Promise<void>;
+  referrals(): Promise<Referrals | null>;
+  claimReferral(code: string): Promise<boolean>;
+  useFreeRequest(id: string): Promise<void>;
   rematch(id: string): Promise<void>;
   close(id: string, outcome: "solved" | "not_solved", reason?: string): Promise<void>;
   rate(id: string, stars: number, tags: string[], review: string): Promise<void>;

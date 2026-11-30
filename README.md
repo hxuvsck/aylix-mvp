@@ -66,5 +66,11 @@ All transitions are SQL functions (`create_request`, `submit_payment`, `admin_co
   database triggers send through the Expo push API with `pg_net`. Needs an EAS project id: run `eas init` once.
 - **Photos in chat**: camera or photo library, up to 5 MB, stored in the private `chat-photos` bucket. Only the
   two people in the Request (and admins) can open them, through links that expire after 1 hour.
-- **Location**: only the traveler can share it, only by tapping Share location and confirming. Never in the background.
+- **Location checks (H11)**: location permission is required. The app records a private check when a Request starts
+  and when a guide goes online (with whether the phone's city matches theirs). Only AYLIX sees them; kept 90 days.
+  Sharing exact location in the chat is still the traveler's choice. Never in the background.
+- **SOS (H12)**: alerts up to 5 trusted contacts (they must have AYLIX and accept), admins and the other person in
+  the active Request, by push. `sos_events` keeps a snapshot of the person, location, contacts and Request.
+- **Referrals (H13)**: every `app_settings.referral_goal` (default 3) invited friends who finish a first Request
+  earn 1 free Request. The free Request keeps its $7 price, so the guide is still paid $5.60.
 - Microphone and background location are blocked in the app config until voice calls are built.

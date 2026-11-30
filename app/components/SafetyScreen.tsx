@@ -1,5 +1,7 @@
 import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { Linking, View } from "react-native";
+import SosButton from "@/components/SosButton";
 import { Button, Card, IconTile, Screen, T } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { EMERGENCY_NUMBERS } from "@/lib/rules";
@@ -10,6 +12,8 @@ export default function SafetyScreen() {
   const { t } = useApp();
   return (
     <Screen>
+      <SosButton />
+      <Button kind="secondary" icon="users" title={t("contacts.title")} onPress={() => router.push("/contacts")} />
       <EmergencyNumbers />
       <Card>
         <T k="title">{t("safety.rules")}</T>

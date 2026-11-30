@@ -1,6 +1,6 @@
 // In-memory stand-in for Supabase so the whole flow can be clicked through before the backend exists.
 // Operators "answer" on timers. Nothing is saved.
-import type { Api, Me, Message, Offer, PayoutItem, Request, Role } from "./types";
+import type { Api, Contact, Me, Message, Offer, PayoutItem, Request, Role } from "./types";
 import { OPERATOR_SHARE, PRICE_USD_CENTS } from "./rules";
 
 const ME = "demo-me";
@@ -25,6 +25,9 @@ export function makeDemoApi(): Api {
   let online = false;
   let offer: Offer | null = null;
   let msgId = 1;
+  let contacts: Contact[] = [];
+  let sos: import("./types").SosView | null = null;
+  let freeRequests = 1;
   const payouts: PayoutItem[] = [
     { request_id: "AX-7Q2K1D", amount_usd_cents: 560, release_at: new Date(Date.now() - 86400e3).toISOString(), status: "paid" },
     { request_id: "AX-3M9T0B", amount_usd_cents: 560, release_at: new Date(Date.now() + 30 * 3600e3).toISOString(), status: "on_hold" },
@@ -95,6 +98,31 @@ export function makeDemoApi(): Api {
     },
     async savePushToken() {},
     async removePushToken() {},
+
+    async recordLocation() {},
+    async triggerSos(f) {
+      sos = { name: me?.full_name ?? "You", lat: f?.lat ?? null, lng: f?.lng ?? null, accuracy_m: f?.accuracy ?? null, created_at: new Date().toISOString(), status: "open" };
+      return "demo-sos";
+    },
+    async sosView() { return sos; },
+    async resolveSos() { if (sos) sos = { ...sos, status: "resolved" }; },
+    async contacts() { return [...contacts]; },
+    async addContact(name, phone) {
+      if (contacts.length >= 5) throw new Error("max_contacts");
+      contacts.push({ id: contacts.length + 1, name, phone, status: "invited" });
+    },
+    async removeContact(id) { contacts = contacts.filter((x) => x.id !== id); },
+    async invites() { return []; },
+    async respondInvite() {},
+    async linkInvites() {},
+    async referrals() { return { code: "DEMO42", joined: 2, qualified: 1, goal: 3, free_requests: freeRequests }; },
+    async claimReferral() { return true; },
+    async useFreeRequest(id) {
+      if (freeRequests < 1) throw new Error("no free requests");
+      freeRequests--;
+      patch(id, { status: "searching", searching_since: new Date().toISOString() });
+      emit();
+    },
     async sendMessage(id, body) {
       const r = requests.get(id)!;
       const mine = role === "operator" ? r.operator_id! : ME;

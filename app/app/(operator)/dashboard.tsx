@@ -8,6 +8,7 @@ import { api, useApp } from "@/lib/app";
 import { ACCEPT_MIN, usd, OPERATOR_SHARE } from "@/lib/rules";
 import type { Offer, OperatorState, PayoutItem, Request } from "@/lib/types";
 import { c, s } from "@/lib/theme";
+import { getFix } from "@/lib/location";
 
 // OP-03 Dashboard + OP-04 New Request (accept within 5 min)
 export default function Dashboard() {
@@ -16,6 +17,7 @@ export default function Dashboard() {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [active, setActive] = useState<Request | null>(null);
   const [pay, setPay] = useState<PayoutItem[]>([]);
+  const [locErr, setLocErr] = useState(false);
 
   const load = useCallback(async () => {
     const [o, f, a, p] = await Promise.all([api.operatorState(), api.pendingOffer(), api.activeOperatorRequest(), api.payouts()]);
@@ -54,11 +56,22 @@ export default function Dashboard() {
         <Switch
           accessibilityLabel={t("op.online")}
           value={!!op?.online}
-          onValueChange={async (v) => { setOp((o) => (o ? { ...o, online: v } : o)); await api.setOnline(v); load(); }}
+          onValueChange={async (v) => {
+            if (v) {
+              // Guides prove where they are when going online (H11). Only AYLIX sees it.
+              const fix = await getFix();
+              if (!fix) { setLocErr(true); return; }
+              setLocErr(false);
+              api.recordLocation("online", null, fix).catch(() => {});
+            }
+            setOp((o) => (o ? { ...o, online: v } : o)); await api.setOnline(v); load();
+          }}
           trackColor={{ true: c.green, false: c.border }}
           thumbColor={c.surface}
         />
       </Card>
+
+      {locErr && <Card style={{ borderColor: c.red }}><T color={c.redText}>{t("loc.neededGuide")}</T></Card>}
 
       {offer && <OfferCard offer={offer} onDone={load} />}
 

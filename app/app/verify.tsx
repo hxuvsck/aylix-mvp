@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Button, Field, Screen, T } from "@/components/ui";
 import { api, useApp } from "@/lib/app";
+import { claimPendingReferral } from "@/lib/referral";
 import { c, s } from "@/lib/theme";
 
 // TR-03 Verify 6-digit code
@@ -17,6 +18,8 @@ export default function Verify() {
     setBusy(true); setErr("");
     try {
       await api.verifyCode(phone, code, lang);
+      await claimPendingReferral();
+      await api.linkInvites().catch(() => {});
       await refreshMe();
       router.replace("/");
     } catch {

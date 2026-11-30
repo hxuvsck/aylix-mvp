@@ -69,7 +69,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "AYLIX shares your exact location with your local only when you tap Share location in the chat."
+          "locationWhenInUsePermission": "For safety, AYLIX checks where you are when you start a Request, go online as a guide or press SOS. Only AYLIX sees it, unless you send an SOS or share it in the chat."
         }
       ]
     ],
