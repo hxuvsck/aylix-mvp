@@ -5,9 +5,10 @@ import { Switch, View } from "react-native";
 import { Badge, Button, Card, IconTile, Screen, T } from "@/components/ui";
 import { useNow } from "@/hooks/useRequest";
 import { api, useApp } from "@/lib/app";
-import { ACCEPT_MIN, mnt, OPERATOR_SHARE } from "@/lib/rules";
+import { ACCEPT_MIN, usd, OPERATOR_SHARE } from "@/lib/rules";
 import type { Offer, OperatorState, PayoutItem, Request } from "@/lib/types";
 import { c, s } from "@/lib/theme";
+import { getFix } from "@/lib/location";
 
 // OP-03 Dashboard + OP-04 New Request (accept within 5 min)
 export default function Dashboard() {
@@ -16,6 +17,7 @@ export default function Dashboard() {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [active, setActive] = useState<Request | null>(null);
   const [pay, setPay] = useState<PayoutItem[]>([]);
+  const [locErr, setLocErr] = useState(false);
 
   const load = useCallback(async () => {
     const [o, f, a, p] = await Promise.all([api.operatorState(), api.pendingOffer(), api.activeOperatorRequest(), api.payouts()]);
@@ -42,7 +44,7 @@ export default function Dashboard() {
   }
 
   const todayItems = pay.filter((p) => new Date(p.release_at).getTime() - 48 * 3600e3 > Date.now() - 86400e3);
-  const hold = pay.filter((p) => p.status !== "paid").reduce((a, p) => a + p.amount_mnt, 0);
+  const hold = pay.filter((p) => p.status !== "paid").reduce((a, p) => a + p.amount_usd_cents, 0);
 
   return (
     <Screen>
@@ -54,11 +56,22 @@ export default function Dashboard() {
         <Switch
           accessibilityLabel={t("op.online")}
           value={!!op?.online}
-          onValueChange={async (v) => { setOp((o) => (o ? { ...o, online: v } : o)); await api.setOnline(v); load(); }}
+          onValueChange={async (v) => {
+            if (v) {
+              // Guides prove where they are when going online (H11). Only AYLIX sees it.
+              const fix = await getFix();
+              if (!fix) { setLocErr(true); return; }
+              setLocErr(false);
+              api.recordLocation("online", null, fix).catch(() => {});
+            }
+            setOp((o) => (o ? { ...o, online: v } : o)); await api.setOnline(v); load();
+          }}
           trackColor={{ true: c.green, false: c.border }}
           thumbColor={c.surface}
         />
       </Card>
+
+      {locErr && <Card style={{ borderColor: c.red }}><T color={c.redText}>{t("loc.neededGuide")}</T></Card>}
 
       {offer && <OfferCard offer={offer} onDone={load} />}
 
@@ -81,14 +94,14 @@ export default function Dashboard() {
             <T k="bodySm" color={c.text2}>{t("op.done")}</T>
           </View>
           <View style={{ flex: 1 }}>
-            <T k="h1">{mnt(todayItems.reduce((a, p) => a + p.amount_mnt, 0))}</T>
+            <T k="h1">{usd(todayItems.reduce((a, p) => a + p.amount_usd_cents, 0))}</T>
             <T k="bodySm" color={c.text2}>{t("op.earned")}</T>
           </View>
         </View>
       </Card>
       <Card onPress={() => router.push("/(operator)/earnings")} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <T color={c.text2}>{t("op.nextPayout")}</T>
-        <T k="title">{mnt(hold)}</T>
+        <T k="title">{usd(hold)}</T>
       </Card>
     </Screen>
   );
@@ -121,7 +134,7 @@ function OfferCard({ offer, onDone }: { offer: Offer; onDone: () => void }) {
       </View>
       <T k="title">{t(`home.${r.help_type}`)}{r.district ? ` · ${r.district}` : ""}</T>
       <T color={c.text2}>{r.description}</T>
-      <T k="bodySm" color={c.green} style={{ fontWeight: "600" }}>{t("op.youEarn", { amount: mnt(r.price_mnt * OPERATOR_SHARE) })}</T>
+      <T k="bodySm" color={c.green} style={{ fontWeight: "600" }}>{t("op.youEarn", { amount: usd(r.price_usd_cents * OPERATOR_SHARE) })}</T>
       <View style={{ flexDirection: "row", gap: s(2) }}>
         <Button kind="secondary" title={t("op.decline")} style={{ flex: 1 }} loading={busy === "d"} onPress={() => respond(false)} />
         <Button title={t("op.accept")} style={{ flex: 1 }} loading={busy === "a"} onPress={() => respond(true)} />

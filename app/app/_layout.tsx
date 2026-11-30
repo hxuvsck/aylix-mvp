@@ -1,8 +1,18 @@
 import { Stack } from "expo-router";
+import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider, useApp } from "@/lib/app";
+import { listenForTaps, registerPush } from "@/lib/push";
 import { c } from "@/lib/theme";
+
+// Registers this device for push once someone is signed in, and opens the Request when a notification is tapped.
+function PushBridge() {
+  const { me } = useApp();
+  useEffect(() => listenForTaps(), []);
+  useEffect(() => { if (me) registerPush().catch(() => {}); }, [me?.id]);
+  return null;
+}
 
 function Nav() {
   const { t } = useApp();
@@ -28,6 +38,9 @@ function Nav() {
       <Stack.Screen name="request/[id]/close" options={{ title: t("close.title"), presentation: "modal" }} />
       <Stack.Screen name="request/[id]/rate" options={{ title: "", presentation: "modal" }} />
       <Stack.Screen name="admin" options={{ title: t("admin.title") }} />
+      <Stack.Screen name="sos/[id]" options={{ title: "SOS" }} />
+      <Stack.Screen name="contacts" options={{ title: t("contacts.title") }} />
+      <Stack.Screen name="r/[code]" options={{ headerShown: false }} />
     </Stack>
   );
 }
@@ -37,6 +50,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppProvider>
         <StatusBar style="dark" />
+        <PushBridge />
         <Nav />
       </AppProvider>
     </SafeAreaProvider>

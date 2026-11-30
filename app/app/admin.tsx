@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { Badge, Button, Card, Screen, T } from "@/components/ui";
 import { api, useApp } from "@/lib/app";
-import { mnt } from "@/lib/rules";
+import { usd } from "@/lib/rules";
 import { tone } from "@/lib/status";
 import type { Application, Request } from "@/lib/types";
 import { c, s } from "@/lib/theme";
@@ -39,7 +39,7 @@ export default function Admin() {
       <Section title={t("admin.payments")} count={pay.length}>
         {pay.map((r) => (
           <Card key={r.id}>
-            <T style={{ fontWeight: "600" }}>{r.code} · {mnt(r.price_mnt)}</T>
+            <T style={{ fontWeight: "600" }}>{r.code} · {usd(r.price_usd_cents)}</T>
             <T k="bodySm" color={c.text2} numberOfLines={2}>{r.description}</T>
             <Button title={t("admin.confirm")} onPress={async () => { await api.adminConfirmPayment(r.id); load(); }} />
           </Card>

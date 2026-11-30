@@ -1,22 +1,13 @@
-// Pilot rules, locked 2026-11-21. The database (app_settings) is the source of truth; these are for display.
-export const PRICE_MNT = 25000;
+// Launch rules (worldwide, decisions B2 and H). The database (app_settings) is the source of truth; these are for display.
+export const PRICE_USD_CENTS = 700; // $7 per Request
 export const OPERATOR_SHARE = 0.8;
 export const ACCEPT_MIN = 5;
 export const SEARCH_MIN = 10;
-export const OPEN_HOUR = 9;
-export const CLOSE_HOUR = 23;
-export const UTC_OFFSET = 9; // Korea, no daylight saving
 
-export const mnt = (n: number) => `₮${n.toLocaleString("en-US")}`;
-
-export function localHour(now = new Date()) {
-  return (now.getUTCHours() + UTC_OFFSET) % 24;
-}
-
-export function isOpen(now = new Date()) {
-  const h = localHour(now);
-  return h >= OPEN_HOUR && h < CLOSE_HOUR;
-}
+export const usd = (cents: number) => {
+  const d = Math.round(cents) / 100;
+  return `$${d % 1 === 0 ? d.toLocaleString("en-US") : d.toFixed(2)}`;
+};
 
 const EMERGENCY = [
   "emergency", "ambulance", "police", "bleeding", "chest pain", "unconscious", "fire", "attack", "suicide", "overdose", "can't breathe",
@@ -29,8 +20,8 @@ export function looksLikeEmergency(text: string) {
   return EMERGENCY.some((w) => t.includes(w));
 }
 
+// Worldwide: 112 works from most mobile phones; 911 in the US and Canada. The local number is always first choice.
 export const EMERGENCY_NUMBERS = [
-  { n: "112", k: "police" },
-  { n: "119", k: "ambulance" },
-  { n: "1330", k: "travel" },
+  { n: "112", k: "intl" },
+  { n: "911", k: "usca" },
 ] as const;

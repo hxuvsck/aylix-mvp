@@ -1,10 +1,12 @@
-# Aylix app
+# AYLIX app
 
-Traveler, operator and admin app for the Aylix pilot (Seoul first, Ulaanbaatar summer 2027).
+Traveler, operator and admin app for AYLIX (worldwide launch).
 One Expo codebase runs on iOS, Android and the web. Backend is Supabase.
 
-Locked pilot model: ₮25,000 per Request · 80% operator / 20% Aylix · operator accepts within 5 min or it moves on ·
-no accept in 10 min → 100% refund · 1 free rematch · 09:00–23:00 Korea time · 48 h review window and payout hold.
+Locked launch model: $7 per Request · 80% guide ($5.60) / 20% AYLIX ($1.40) · guide accepts within 5 min or it moves on ·
+no accept in 10 min → 100% refund · 1 free rematch · each guide sets their own hours and time zone (a Request is only
+created when a guide is online for that city and language, so nothing is charged otherwise) · 48 h review window and payout hold.
+In person only with verified guides who switch it on. Money is stored in US cents (`*_usd_cents`).
 
 ## Layout
 
@@ -40,7 +42,7 @@ Still to do in the Supabase dashboard:
 ## How a Request moves
 
 ```
-awaiting_payment ──admin confirms qPay──▶ searching ──operator accepts──▶ matched ──traveler: Solved──▶ closed_solved
+awaiting_payment ──payment confirmed──▶ searching ──operator accepts──▶ matched ──traveler: Solved──▶ closed_solved
                                            │  5 min no answer → next operator          │ rematch (once) → searching
                                            └─ 10 min, nobody → refunded (100%)         └─ Not solved → under_review ──admin 100/50/0──▶ closed
 ```
@@ -50,8 +52,25 @@ All transitions are SQL functions (`create_request`, `submit_payment`, `admin_co
 
 ## Not built yet
 
-- Card payments (Stripe) — waits for the Stripe entity (roadmap 1b). qPay/bank is confirmed by hand by an admin.
+- Stripe Checkout / webhook — until it is wired, the traveler enters the receipt and an admin confirms it by hand.
+  USDC (crypto) is offered only where card payment doesn't work.
 - Operator approval steps inside the app (ID + selfie upload, OP-02). Applications come from aylix.io/operators/apply.
 - Operator "close with outcome" (OP-06); the traveler closes the Request for now.
 - Push notifications for new offers (operators keep the app open while online).
 - Payout batches (AD-04) — payouts are listed per item; batches are paid by hand twice a week.
+
+## Phone features
+
+- **Push notifications** (Expo): guides get new offers; travelers get "Your local is here", refunds and new
+  messages. The app asks for permission after sign-in, not at first launch. Tokens live in `push_tokens`, and
+  database triggers send through the Expo push API with `pg_net`. Needs an EAS project id: run `eas init` once.
+- **Photos in chat**: camera or photo library, up to 5 MB, stored in the private `chat-photos` bucket. Only the
+  two people in the Request (and admins) can open them, through links that expire after 1 hour.
+- **Location checks (H11)**: location permission is required. The app records a private check when a Request starts
+  and when a guide goes online (with whether the phone's city matches theirs). Only AYLIX sees them; kept 90 days.
+  Sharing exact location in the chat is still the traveler's choice. Never in the background.
+- **SOS (H12)**: alerts up to 5 trusted contacts (they must have AYLIX and accept), admins and the other person in
+  the active Request, by push. `sos_events` keeps a snapshot of the person, location, contacts and Request.
+- **Referrals (H13)**: every `app_settings.referral_goal` (default 3) invited friends who finish a first Request
+  earn 1 free Request. The free Request keeps its $7 price, so the guide is still paid $5.60.
+- Microphone and background location are blocked in the app config until voice calls are built.

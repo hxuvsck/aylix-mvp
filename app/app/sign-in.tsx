@@ -1,26 +1,30 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { Button, Check, Field, Screen, Segmented, T } from "@/components/ui";
+import { Button, Check, Field, Screen, T } from "@/components/ui";
 import { api, useApp } from "@/lib/app";
+import { savePendingReferral } from "@/lib/referral";
 import { c, s } from "@/lib/theme";
 
-// TR-02 Sign up / sign in (phone, +82 / +976)
+// TR-02 Sign up / sign in (phone, any country code)
 export default function SignIn() {
   const { t } = useApp();
-  const [cc, setCc] = useState<"+82" | "+976">("+82");
+  const [cc, setCc] = useState("+");
   const [num, setNum] = useState("");
   const [adult, setAdult] = useState(false);
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [invite, setInvite] = useState("");
   const digits = num.replace(/\D/g, "").replace(/^0/, "");
-  const phone = `${cc}${digits}`;
-  const valid = digits.length >= 7 && adult && terms;
+  const code = "+" + cc.replace(/\D/g, "");
+  const phone = `${code}${digits}`;
+  const valid = /^\+\d{1,4}$/.test(code) && digits.length >= 6 && adult && terms;
 
   const send = async () => {
     setBusy(true); setErr("");
     try {
+      await savePendingReferral(invite);
       await api.sendCode(phone);
       router.push({ pathname: "/verify", params: { phone } });
     } catch {
@@ -36,8 +40,9 @@ export default function SignIn() {
         <T k="h1">{t("auth.title")}</T>
         <T color={c.text2}>{t("auth.body")}</T>
       </View>
-      <Segmented value={cc} onChange={setCc} options={[{ value: "+82", label: "🇰🇷 +82" }, { value: "+976", label: "🇲🇳 +976" }]} />
-      <Field label={t("auth.phone")} value={num} onChangeText={setNum} keyboardType="phone-pad" autoComplete="tel" placeholder={cc === "+82" ? "10 1234 5678" : "9911 2233"} error={err} />
+      <Field label={t("auth.country")} value={cc} onChangeText={setCc} keyboardType="phone-pad" placeholder="+1" hint={t("auth.countryHint")} />
+      <Field label={t("auth.phone")} value={num} onChangeText={setNum} keyboardType="phone-pad" autoComplete="tel" placeholder="555 123 4567" error={err} />
+      <Field label={t("auth.invite")} value={invite} onChangeText={(v) => setInvite(v.toUpperCase())} autoCapitalize="characters" hint={t("auth.inviteHint")} maxLength={8} />
       <View>
         <Check checked={adult} onChange={setAdult} label={t("auth.adult")} />
         <Check checked={terms} onChange={setTerms} label={t("auth.terms")} />

@@ -1,8 +1,11 @@
 import "react-native-url-polyfill/auto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
+import { decode } from "base64-arraybuffer";
 import { Platform } from "react-native";
-import type { Api, Application, Message, PayoutItem, Request } from "./types";
+import type { Api, Application, Contact, Invite, Message, PayoutItem, Referrals, Request, SosView } from "./types";
+
+const ext: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
 
 export function makeSupabaseApi(url: string, key: string): Api {
   const sb = createClient(url, key, {
@@ -78,6 +81,69 @@ export function makeSupabaseApi(url: string, key: string): Api {
     async sendMessage(id, body) {
       ok(await sb.from("messages").insert({ request_id: id, sender_id: await uid(), body }));
     },
+    async sendPhoto(id, photo) {
+      const path = `${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext[photo.mime] ?? "jpg"}`;
+      const up = await sb.storage.from("chat-photos").upload(path, decode(photo.base64), { contentType: photo.mime });
+      if (up.error) throw up.error;
+      ok(await sb.from("messages").insert({ request_id: id, sender_id: await uid(), body: "", kind: "image", image_path: path }));
+    },
+    async photoUrl(path) {
+      const { data, error } = await sb.storage.from("chat-photos").createSignedUrl(path, 3600);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+    async sendLocation(id, lat, lng) {
+      ok(await sb.from("messages").insert({ request_id: id, sender_id: await uid(), body: "", kind: "location", lat, lng }));
+    },
+    async savePushToken(token, platform) {
+      ok(await sb.rpc("save_push_token", { p_token: token, p_platform: platform }));
+    },
+    async removePushToken(token) {
+      ok(await sb.rpc("remove_push_token", { p_token: token }));
+    },
+
+    async recordLocation(kind, requestId, f) {
+      ok(await sb.rpc("record_location", { p_kind: kind, p_request: requestId, p_lat: f.lat, p_lng: f.lng, p_accuracy: f.accuracy, p_device_city: f.city }));
+    },
+    async triggerSos(f, requestId) {
+      return ok(await sb.rpc("trigger_sos", { p_lat: f?.lat ?? null, p_lng: f?.lng ?? null, p_accuracy: f?.accuracy ?? null, p_request: requestId })) as string;
+    },
+    async sosView(id) {
+      const rows = ok<SosView[]>(await sb.rpc("sos_view", { p_id: id }));
+      return rows[0] ?? null;
+    },
+    async resolveSos(id) {
+      ok(await sb.rpc("resolve_sos", { p_id: id }));
+    },
+    async contacts() {
+      const id = await uid();
+      return ok<Contact[]>(await sb.from("trusted_contacts").select("id, name, phone, status").eq("owner_id", id!).order("id"));
+    },
+    async addContact(name, phone) {
+      ok(await sb.rpc("add_trusted_contact", { p_name: name, p_phone: phone }));
+    },
+    async removeContact(id) {
+      ok(await sb.rpc("remove_trusted_contact", { p_id: id }));
+    },
+    async invites() {
+      return ok<Invite[]>(await sb.rpc("my_contact_invites"));
+    },
+    async respondInvite(id, accept) {
+      ok(await sb.rpc("respond_contact_invite", { p_id: id, p_accept: accept }));
+    },
+    async linkInvites() {
+      ok(await sb.rpc("link_contact_invites"));
+    },
+    async referrals() {
+      const rows = ok<Referrals[]>(await sb.rpc("my_referrals"));
+      return rows[0] ?? null;
+    },
+    async claimReferral(code) {
+      return ok(await sb.rpc("claim_referral", { p_code: code })) as boolean;
+    },
+    async useFreeRequest(id) {
+      ok(await sb.rpc("use_free_request", { rid: id }));
+    },
     async rematch(id) {
       ok(await sb.rpc("request_rematch", { rid: id }));
     },
@@ -135,7 +201,7 @@ export function makeSupabaseApi(url: string, key: string): Api {
       return data ?? null;
     },
     async payouts() {
-      return ok<PayoutItem[]>(await sb.from("payout_items").select("request_id, amount_mnt, release_at, status").order("release_at", { ascending: false }));
+      return ok<PayoutItem[]>(await sb.from("payout_items").select("request_id, amount_usd_cents, release_at, status").order("release_at", { ascending: false }));
     },
 
     async adminRequests(status) {

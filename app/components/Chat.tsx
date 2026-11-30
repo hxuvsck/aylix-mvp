@@ -1,6 +1,9 @@
 import { Feather } from "@expo/vector-icons";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location";
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { T } from "@/components/ui";
 import { api, useApp } from "@/lib/app";
@@ -8,12 +11,91 @@ import type { Message } from "@/lib/types";
 import { c, r, s } from "@/lib/theme";
 
 // TR-10 / OP-05 Chat — the same screen for traveler and operator
-export default function Chat({ requestId, messages, meId, open, header, onSent }: {
+function ask(message: string, onYes: () => void) {
+  if (Platform.OS === "web") {
+    if (window.confirm(message)) onYes();
+    return;
+  }
+  Alert.alert("", message, [{ text: "Cancel", style: "cancel" }, { text: "OK", onPress: onYes }]);
+}
+
+function tell(message: string) {
+  if (Platform.OS === "web") window.alert(message);
+  else Alert.alert("", message);
+}
+
+// A photo in the chat. Signed links expire, so each one is fetched when shown.
+function PhotoBubble({ path }: { path: string }) {
+  const [uri, setUri] = useState<string | null>(null);
+  useEffect(() => { api.photoUrl(path).then(setUri).catch(() => setUri(null)); }, [path]);
+  if (!uri) return <View style={{ width: 200, height: 150, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={c.blue} /></View>;
+  return (
+    <Pressable accessibilityRole="imagebutton" onPress={() => Linking.openURL(uri)}>
+      <Image source={{ uri }} style={{ width: 220, height: 165, borderRadius: r.md }} contentFit="cover" />
+    </Pressable>
+  );
+}
+
+function LocationBubble({ lat, lng, mine }: { lat: number; lng: number; mine: boolean }) {
+  const { t } = useApp();
+  const fg = mine ? c.onColor : c.text;
+  return (
+    <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`)} style={{ gap: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: s(2) }}>
+        <Feather name="map-pin" size={18} color={fg} />
+        <T color={fg} style={{ fontWeight: "600" }}>{t("chat.locationShared")}</T>
+      </View>
+      <T k="bodySm" color={mine ? "rgba(255,255,255,0.85)" : c.blue} style={{ textDecorationLine: "underline" }}>{t("chat.openMap")}</T>
+    </Pressable>
+  );
+}
+
+export default function Chat({ requestId, messages, meId, open, header, onSent, partner, canShareLocation }: {
   requestId: string; messages: Message[]; meId: string; open: boolean; header?: React.ReactNode; onSent: () => void;
+  partner?: string; canShareLocation?: boolean;
 }) {
   const { t } = useApp();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [tray, setTray] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const sendPhoto = async (from: "camera" | "library") => {
+    setTray(false);
+    const perm = from === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return tell(t(from === "camera" ? "chat.permCamera" : "chat.permPhotos"));
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.5, base64: true, exif: false };
+    const res = from === "camera" ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    const a = res.canceled ? null : res.assets[0];
+    if (!a?.base64) return;
+    setBusy(true);
+    try {
+      await api.sendPhoto(requestId, { base64: a.base64, mime: a.mimeType ?? "image/jpeg" });
+      onSent();
+    } catch {
+      tell(t("chat.sendFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const shareLocation = () => {
+    setTray(false);
+    ask(t("chat.locationConfirm", { name: partner || t("chat.yourLocal") }), async () => {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) return tell(t("chat.permLocation"));
+      setBusy(true);
+      try {
+        const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        await api.sendLocation(requestId, p.coords.latitude, p.coords.longitude);
+        onSent();
+      } catch {
+        tell(t("chat.sendFailed"));
+      } finally {
+        setBusy(false);
+      }
+    });
+  };
   const scroll = useRef<ScrollView>(null);
 
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [messages.length]);
@@ -54,7 +136,13 @@ export default function Chat({ requestId, messages, meId, open, header, onSent }
                 borderBottomRightRadius: mine ? 4 : r.lg, borderBottomLeftRadius: mine ? r.lg : 4,
               }}
             >
-              <T color={mine ? c.onColor : c.text}>{m.body}</T>
+              {m.kind === "image" && m.image_path ? (
+                <PhotoBubble path={m.image_path} />
+              ) : m.kind === "location" && m.lat != null && m.lng != null ? (
+                <LocationBubble lat={m.lat} lng={m.lng} mine={mine} />
+              ) : (
+                <T color={mine ? c.onColor : c.text}>{m.body}</T>
+              )}
               <T k="bodySm" color={mine ? "rgba(255,255,255,0.75)" : c.text3} style={{ fontSize: 11, alignSelf: "flex-end" }}>
                 {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </T>
@@ -63,8 +151,25 @@ export default function Chat({ requestId, messages, meId, open, header, onSent }
         })}
       </ScrollView>
       <SafeAreaView edges={["bottom"]} style={{ backgroundColor: c.surface, borderTopWidth: 1, borderColor: c.hairline }}>
+        {open && tray && (
+          <View style={{ flexDirection: "row", gap: s(2), paddingHorizontal: s(3), paddingTop: s(3) }}>
+            {Platform.OS !== "web" && <TrayButton icon="camera" label={t("chat.camera")} onPress={() => sendPhoto("camera")} />}
+            <TrayButton icon="image" label={t("chat.photos")} onPress={() => sendPhoto("library")} />
+            {canShareLocation && <TrayButton icon="map-pin" label={t("chat.shareLocation")} onPress={shareLocation} />}
+          </View>
+        )}
         {open ? (
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: s(2), padding: s(3) }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("chat.attach")}
+              accessibilityState={{ expanded: tray }}
+              onPress={() => setTray((v) => !v)}
+              disabled={busy}
+              style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" }}
+            >
+              {busy ? <ActivityIndicator color={c.blue} /> : <Feather name={tray ? "x" : "plus"} size={22} color={c.navy} />}
+            </Pressable>
             <TextInput
               value={text}
               onChangeText={setText}
@@ -89,5 +194,18 @@ export default function Chat({ requestId, messages, meId, open, header, onSent }
         )}
       </SafeAreaView>
     </KeyboardAvoidingView>
+  );
+}
+
+function TrayButton({ icon, label, onPress }: { icon: "camera" | "image" | "map-pin"; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{ flex: 1, minHeight: 64, borderRadius: r.md, backgroundColor: c.blueTint, alignItems: "center", justifyContent: "center", gap: 4, padding: s(2) }}
+    >
+      <Feather name={icon} size={22} color={c.blue} />
+      <T k="bodySm" color={c.blue} style={{ fontWeight: "600", textAlign: "center" }}>{label}</T>
+    </Pressable>
   );
 }

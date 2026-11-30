@@ -1,5 +1,7 @@
 import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { Linking, View } from "react-native";
+import SosButton from "@/components/SosButton";
 import { Button, Card, IconTile, Screen, T } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { EMERGENCY_NUMBERS } from "@/lib/rules";
@@ -10,6 +12,8 @@ export default function SafetyScreen() {
   const { t } = useApp();
   return (
     <Screen>
+      <SosButton />
+      <Button kind="secondary" icon="users" title={t("contacts.title")} onPress={() => router.push("/contacts")} />
       <EmergencyNumbers />
       <Card>
         <T k="title">{t("safety.rules")}</T>
@@ -27,12 +31,12 @@ export default function SafetyScreen() {
 
 export function EmergencyNumbers() {
   const { t } = useApp();
-  const label = { police: t("emerg.police"), ambulance: t("emerg.ambulance"), travel: t("emerg.travel") };
+  const label = { intl: t("emerg.intl"), usca: t("emerg.usca") };
   return (
     <View style={{ gap: s(2) }}>
       {EMERGENCY_NUMBERS.map((e) => (
         <Card key={e.n} onPress={() => Linking.openURL(`tel:${e.n}`)} style={{ flexDirection: "row", alignItems: "center" }}>
-          <IconTile name="phone" tint={e.n === "1330" ? c.blueTint : c.redTint} color={e.n === "1330" ? c.blue : c.redText} />
+          <IconTile name="phone" tint={c.redTint} color={c.redText} />
           <View style={{ flex: 1 }}>
             <T k="h2">{e.n}</T>
             <T k="bodySm" color={c.text2}>{label[e.k]}</T>
@@ -40,6 +44,7 @@ export function EmergencyNumbers() {
           <T color={c.blue} style={{ fontWeight: "600" }}>{t("safety.call")}</T>
         </Card>
       ))}
+      <T k="bodySm" color={c.text2}>{t("emerg.local")}</T>
     </View>
   );
 }

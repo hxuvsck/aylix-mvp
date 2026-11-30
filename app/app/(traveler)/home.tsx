@@ -2,11 +2,9 @@ import { Feather } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
-import { EmergencyNumbers } from "@/components/SafetyScreen";
 import { Card, EmergencyStrip, IconTile, Screen, T, type IconName } from "@/components/ui";
-import { useNow } from "@/hooks/useRequest";
 import { api, useApp } from "@/lib/app";
-import { isOpen, mnt, PRICE_MNT } from "@/lib/rules";
+import { usd, PRICE_USD_CENTS } from "@/lib/rules";
 import type { HelpType, Request } from "@/lib/types";
 import { c, s } from "@/lib/theme";
 
@@ -16,29 +14,15 @@ const types: { k: HelpType; icon: IconName }[] = [
   { k: "local", icon: "help-circle" },
 ];
 
-// TR-05 Home / pick help type · TR-04 outside-hours variant
+// TR-05 Home / pick help type. Availability is checked per city and language when the Request is created (TR-04).
 export default function Home() {
   const { t } = useApp();
-  const now = useNow(30000);
-  const open = isOpen(new Date(now));
   const [active, setActive] = useState<Request | null>(null);
 
   useFocusEffect(useCallback(() => {
     api.myRequests().then((rs) => setActive(rs.find((r) => ["awaiting_payment", "searching", "matched"].includes(r.status)) ?? null)).catch(() => {});
   }, []));
 
-  if (!open) {
-    return (
-      <Screen>
-        <Card style={{ alignItems: "flex-start" }}>
-          <IconTile name="moon" tint={c.navyTint} color={c.navy} />
-          <T k="h1">{t("home.closedTitle")}</T>
-          <T color={c.text2}>{t("home.closedBody")}</T>
-        </Card>
-        <EmergencyNumbers />
-      </Screen>
-    );
-  }
 
   return (
     <Screen>
@@ -65,7 +49,7 @@ export default function Home() {
       ))}
       <Card style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: s(3) }}>
         <T k="bodySm" color={c.text2}>{t("home.price")}</T>
-        <T k="title">{mnt(PRICE_MNT)}</T>
+        <T k="title">{usd(PRICE_USD_CENTS)}</T>
       </Card>
       <EmergencyStrip />
     </Screen>

@@ -1,7 +1,7 @@
 // In-memory stand-in for Supabase so the whole flow can be clicked through before the backend exists.
 // Operators "answer" on timers. Nothing is saved.
-import type { Api, Me, Message, Offer, PayoutItem, Request, Role } from "./types";
-import { OPERATOR_SHARE, PRICE_MNT } from "./rules";
+import type { Api, Contact, Me, Message, Offer, PayoutItem, Request, Role } from "./types";
+import { OPERATOR_SHARE, PRICE_USD_CENTS } from "./rules";
 
 const ME = "demo-me";
 const OPS = [{ id: "op-bat", name: "Bat" }, { id: "op-saraa", name: "Saraa" }];
@@ -25,17 +25,20 @@ export function makeDemoApi(): Api {
   let online = false;
   let offer: Offer | null = null;
   let msgId = 1;
+  let contacts: Contact[] = [];
+  let sos: import("./types").SosView | null = null;
+  let freeRequests = 1;
   const payouts: PayoutItem[] = [
-    { request_id: "AX-7Q2K1D", amount_mnt: 20000, release_at: new Date(Date.now() - 86400e3).toISOString(), status: "paid" },
-    { request_id: "AX-3M9T0B", amount_mnt: 20000, release_at: new Date(Date.now() + 30 * 3600e3).toISOString(), status: "on_hold" },
+    { request_id: "AX-7Q2K1D", amount_usd_cents: 560, release_at: new Date(Date.now() - 86400e3).toISOString(), status: "paid" },
+    { request_id: "AX-3M9T0B", amount_usd_cents: 560, release_at: new Date(Date.now() + 30 * 3600e3).toISOString(), status: "on_hold" },
   ];
 
   const emit = () => listeners.forEach((l) => l());
   const later = (ms: number, fn: () => void) => setTimeout(() => { fn(); emit(); }, ms);
   const code = () => "AX-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-  const push = (rid: string, sender: string | null, body: string) => {
+  const push = (rid: string, sender: string | null, body: string, extra: Partial<Message> = {}) => {
     const list = msgs.get(rid) ?? [];
-    list.push({ id: msgId++, request_id: rid, sender_id: sender, body, created_at: new Date().toISOString() });
+    list.push({ id: msgId++, request_id: rid, sender_id: sender, body, created_at: new Date().toISOString(), ...extra });
     msgs.set(rid, list);
   };
   const patch = (id: string, p: Partial<Request>) => requests.set(id, { ...requests.get(id)!, ...p });
@@ -62,7 +65,7 @@ export function makeDemoApi(): Api {
     async createRequest(n) {
       const r: Request = {
         id: Math.random().toString(36).slice(2), code: code(), created_at: new Date().toISOString(), traveler_id: ME, operator_id: null,
-        status: "awaiting_payment", ...n, price_mnt: PRICE_MNT, searching_since: null, matched_at: null, closed_at: null,
+        status: "awaiting_payment", ...n, price_usd_cents: PRICE_USD_CENTS, searching_since: null, matched_at: null, closed_at: null,
         rematch_used: false, refund_pct: null, decision_note: null,
       };
       requests.set(r.id, r);
@@ -83,6 +86,43 @@ export function makeDemoApi(): Api {
     async myRequests() { return [...requests.values()].filter((r) => r.traveler_id === ME).reverse(); },
     async messages(id) { return [...(msgs.get(id) ?? [])]; },
     watchRequest(_id, cb) { listeners.add(cb); return () => listeners.delete(cb); },
+    async sendPhoto(id, photo) {
+      const r = requests.get(id)!;
+      push(id, role === "operator" ? r.operator_id! : ME, "", { kind: "image", image_path: `data:${photo.mime};base64,${photo.base64}` });
+      emit();
+    },
+    async photoUrl(path) { return path; },
+    async sendLocation(id, lat, lng) {
+      push(id, ME, "", { kind: "location", lat, lng });
+      emit();
+    },
+    async savePushToken() {},
+    async removePushToken() {},
+
+    async recordLocation() {},
+    async triggerSos(f) {
+      sos = { name: me?.full_name ?? "You", lat: f?.lat ?? null, lng: f?.lng ?? null, accuracy_m: f?.accuracy ?? null, created_at: new Date().toISOString(), status: "open" };
+      return "demo-sos";
+    },
+    async sosView() { return sos; },
+    async resolveSos() { if (sos) sos = { ...sos, status: "resolved" }; },
+    async contacts() { return [...contacts]; },
+    async addContact(name, phone) {
+      if (contacts.length >= 5) throw new Error("max_contacts");
+      contacts.push({ id: contacts.length + 1, name, phone, status: "invited" });
+    },
+    async removeContact(id) { contacts = contacts.filter((x) => x.id !== id); },
+    async invites() { return []; },
+    async respondInvite() {},
+    async linkInvites() {},
+    async referrals() { return { code: "DEMO42", joined: 2, qualified: 1, goal: 3, free_requests: freeRequests }; },
+    async claimReferral() { return true; },
+    async useFreeRequest(id) {
+      if (freeRequests < 1) throw new Error("no free requests");
+      freeRequests--;
+      patch(id, { status: "searching", searching_since: new Date().toISOString() });
+      emit();
+    },
     async sendMessage(id, body) {
       const r = requests.get(id)!;
       const mine = role === "operator" ? r.operator_id! : ME;
@@ -129,7 +169,7 @@ export function makeDemoApi(): Api {
             id: Math.random().toString(36).slice(2), code: code(), created_at: new Date().toISOString(), traveler_id: TRAVELER.id,
             operator_id: null, status: "searching", help_type: "local",
             description: "My T-money card says the balance is low but I can't find where to top it up at Hongdae station.",
-            language: "mn", city: "Seoul", district: "Hongdae", price_mnt: PRICE_MNT, searching_since: new Date().toISOString(),
+            language: "mn", city: "Tokyo", district: "Shibuya", price_usd_cents: PRICE_USD_CENTS, searching_since: new Date().toISOString(),
             matched_at: null, closed_at: null, rematch_used: false, refund_pct: null, decision_note: null,
           };
           requests.set(r.id, r);
@@ -152,7 +192,7 @@ export function makeDemoApi(): Api {
     async activeOperatorRequest() { return [...requests.values()].find((r) => r.operator_id === ME && r.status === "matched") ?? null; },
     async payouts() {
       const mine = [...requests.values()].filter((r) => r.operator_id === ME && r.status === "closed_solved")
-        .map<PayoutItem>((r) => ({ request_id: r.code, amount_mnt: PRICE_MNT * OPERATOR_SHARE, release_at: new Date(Date.now() + 48 * 3600e3).toISOString(), status: "on_hold" }));
+        .map<PayoutItem>((r) => ({ request_id: r.code, amount_usd_cents: PRICE_USD_CENTS * OPERATOR_SHARE, release_at: new Date(Date.now() + 48 * 3600e3).toISOString(), status: "on_hold" }));
       return [...mine, ...payouts];
     },
 
@@ -160,7 +200,7 @@ export function makeDemoApi(): Api {
     async adminConfirmPayment(id) { patch(id, { status: "searching" }); emit(); },
     async adminDecide(id, pct, note) { patch(id, { status: "closed", refund_pct: pct, decision_note: note }); emit(); },
     async adminApplications() {
-      return [{ id: "a1", created_at: new Date().toISOString(), full_name: "Temuulen B.", contact: "+82 10 1234 5678", city: "Seoul", area: "Mapo-gu", review_status: "applied" }];
+      return [{ id: "a1", created_at: new Date().toISOString(), full_name: "Temuulen B.", contact: "+81 90 1234 5678", city: "Tokyo", area: "Shibuya", review_status: "applied" }];
     },
   };
   return api;
