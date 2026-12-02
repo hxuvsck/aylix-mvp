@@ -1,0 +1,18 @@
+{
+  "name": "aylix-chain",
+  "private": true,
+  "description": "AYLIX on-chain pieces: verified-guide credentials and the Request escrow (ZKsync).",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node scripts/build.js && hardhat test --no-compile"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",
+    "@nomicfoundation/hardhat-ethers": "^3.1.4",
+    "@openzeppelin/contracts": "^5.6.1",
+    "chai": "^4.5.0",
+    "ethers": "^6.17.0",
+    "hardhat": "^2.30.0",
+    "solc": "^0.8.28"
+  }
+}
